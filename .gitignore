@@ -1,0 +1,8 @@
+bin/
+obj/
+.vs/
+*.user
+native/rubberband/*.lib
+native/rubberband/*.exp
+native/rubberband/*.obj
+dist/
