@@ -80,6 +80,11 @@ public sealed class AudioEngine : IDisposable
             _echo = new EchoProcessor(chain) { Enabled = _echoOn, Amount = _echoAmount };
             chain = _echo;
 
+            // --- Loop recorder: records exactly this signal (mic out incl. amp + echo), then mixes the looping clips in ---
+            chain = LoopRecorder.CreateRecorder(chain);
+            chain = LoopRecorder.CreatePlayer(chain);
+            LoopRecorder.EngineRunning = true;
+
             // --- self-hear tap: copies exactly what goes to the cable ---
             _tap = new TapSampleProvider(chain);
             chain = _tap;
@@ -157,6 +162,9 @@ public sealed class AudioEngine : IDisposable
     // ===================== Echo mode =====================
 
     private EchoProcessor? _echo;
+
+    /// <summary>Live loop recorder (records the final mic output, loops clips back in). Lives as long as the engine.</summary>
+    public SheikzAmpMod.Audio.Loops.LoopManager LoopRecorder { get; } = new();
     private volatile bool _echoOn;
     private float _echoAmount = 0.5f;
 
@@ -417,6 +425,7 @@ public sealed class AudioEngine : IDisposable
             output.Dispose();
         }
         girl?.Dispose();   // after the render thread has stopped: it owns the native shifter
+        LoopRecorder.OnEngineStopped();   // a running recording is kept; loops stop
         _ring = null;
     }
 

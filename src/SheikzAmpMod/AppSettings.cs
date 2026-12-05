@@ -28,8 +28,7 @@ public sealed class AppSettings
     public double? Height { get; set; }
     public bool Maximized { get; set; }
 
-    private static readonly string FilePath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SheikzAmpMod", "settings.json");
+    private static string FilePath => Path.Combine(SheikzAmpMod.Audio.Loops.LoopManager.DataRoot, "settings.json");
 
     public static AppSettings Load()
     {

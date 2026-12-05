@@ -70,14 +70,32 @@ public partial class MainWindow : Window
             SetRunning(false);
             ShowError(msg);
         });
+        LoopsButton.Click += (_, _) => ShowLoopRecorder();
+        AmpLoopsButton.Click += (_, _) => ShowLoopRecorder();
         Closing += (_, _) =>
         {
             SaveSettings();
+            _loopWindow?.CloseForExit();
             StopAll();
         };
     }
 
     private readonly AudioEngine _engine = new();
+    private LoopRecorderWindow? _loopWindow;
+
+    private void ShowLoopRecorder()
+    {
+        if (_loopWindow == null)
+        {
+            _loopWindow = new LoopRecorderWindow(_engine.LoopRecorder) { Owner = null };
+            // open next to the main window so both stay visible
+            _loopWindow.Left = Math.Min(Left + ActualWidth + 10, SystemParameters.WorkArea.Right - 300);
+            _loopWindow.Top = Top;
+        }
+        if (!_loopWindow.IsVisible) _loopWindow.Show();
+        _loopWindow.WindowState = WindowState.Normal;
+        _loopWindow.Activate();
+    }
     private DeviceInfo? _cable;
     private readonly AppSettings _settings = AppSettings.Load();
 

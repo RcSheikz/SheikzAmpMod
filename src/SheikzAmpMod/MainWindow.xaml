@@ -183,9 +183,13 @@
                             </Grid>
                             <Slider x:Name="AmpSlider" Style="{StaticResource NeonSlider}" Value="50" Margin="0,4,0,0" />
                             <Grid>
-                                <TextBlock Text="LOW" Foreground="{StaticResource MutedBrush}" FontSize="10" />
+                                <TextBlock Text="LOW" Foreground="{StaticResource MutedBrush}" FontSize="10" VerticalAlignment="Center" />
+                                <Button x:Name="AmpLoopsButton" Style="{StaticResource GhostButton}" Height="24" Width="150" FontSize="10"
+                                        Content="◉  LOOP RECORDER" HorizontalAlignment="Center" Margin="0,4,0,0"
+                                        AutomationProperties.AutomationId="AmpLoopsButton"
+                                        ToolTip="Open the loop recorder: record your amplified mic output while you talk and play it back on loop" />
                                 <TextBlock Text="MAX" Foreground="{StaticResource MutedBrush}" FontSize="10"
-                                           HorizontalAlignment="Right" />
+                                           HorizontalAlignment="Right" VerticalAlignment="Center" />
                             </Grid>
                         </StackPanel>
                     </Grid>
@@ -280,6 +284,10 @@
 
                 <!-- ===== Footer ===== -->
                 <Grid Grid.Row="8" Margin="2,14,2,0">
+                    <Button x:Name="LoopsButton" Style="{StaticResource GhostButton}" Height="28" Content="◉  LOOP RECORDER"
+                            HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="11"
+                            AutomationProperties.AutomationId="LoopsButton"
+                            ToolTip="Open the loop recorder: record your mic output while you talk and play it back on loop" />
                     <TextBlock Text="v1.0.0" FontFamily="Segoe UI Black" FontSize="9" Foreground="{StaticResource MutedBrush}" />
                     <TextBlock Text="MADE BY SHEIKZ" FontFamily="Segoe UI Black" FontSize="9"
                                Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Right" />

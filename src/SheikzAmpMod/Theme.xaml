@@ -272,4 +272,149 @@
         </Setter>
     </Style>
 
+
+    <!-- ========== Loop recorder buttons ========== -->
+    <SolidColorBrush x:Key="RecBrush" Color="#FF4D6D" />
+
+    <Style x:Key="RecToggle" TargetType="ToggleButton">
+        <Setter Property="Height" Value="40" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="Bd" CornerRadius="10" BorderThickness="1.4" BorderBrush="{StaticResource RecBrush}" Background="#1A0A10">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Rectangle x:Name="Dot" Width="11" Height="11" RadiusX="5.5" RadiusY="5.5" Fill="{StaticResource RecBrush}" Margin="0,0,9,0" />
+                            <TextBlock x:Name="Label" Text="REC" FontFamily="Segoe UI Black" FontSize="13" Foreground="{StaticResource RecBrush}" />
+                        </StackPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#2B1018" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#7A1830" />
+                            <Setter TargetName="Bd" Property="Effect">
+                                <Setter.Value><DropShadowEffect Color="#FF4D6D" BlurRadius="16" ShadowDepth="0" Opacity="0.8" /></Setter.Value>
+                            </Setter>
+                            <Setter TargetName="Label" Property="Text" Value="STOP" />
+                            <Setter TargetName="Label" Property="Foreground" Value="White" />
+                            <Setter TargetName="Dot" Property="Fill" Value="White" />
+                            <Setter TargetName="Dot" Property="Width" Value="10" />
+                            <Setter TargetName="Dot" Property="Height" Value="10" />
+                            <Setter TargetName="Dot" Property="RadiusX" Value="1" />
+                            <Setter TargetName="Dot" Property="RadiusY" Value="1" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.35" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="LoopToggle" TargetType="ToggleButton">
+        <Setter Property="Height" Value="40" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="Bd" CornerRadius="10" BorderThickness="1.4" BorderBrush="{StaticResource CyanBrush}" Background="#07191E">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Path x:Name="Icon" Data="M0,0 L10,6 L0,12 Z" Fill="{StaticResource CyanBrush}" Margin="0,0,9,0" VerticalAlignment="Center" />
+                            <TextBlock x:Name="Label" Text="LOOP" FontFamily="Segoe UI Black" FontSize="13" Foreground="{StaticResource CyanBrush}" />
+                        </StackPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#0E3A44" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#0B6272" />
+                            <Setter TargetName="Bd" Property="Effect" Value="{StaticResource CyanGlowStrong}" />
+                            <Setter TargetName="Label" Property="Text" Value="STOP" />
+                            <Setter TargetName="Label" Property="Foreground" Value="White" />
+                            <Setter TargetName="Icon" Property="Data" Value="M0,0 L10,0 L10,10 L0,10 Z" />
+                            <Setter TargetName="Icon" Property="Fill" Value="White" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.35" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="GhostButton" TargetType="Button">
+        <Setter Property="Height" Value="40" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+        <Setter Property="Padding" Value="14,0" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" CornerRadius="10" BorderThickness="1.2" BorderBrush="{StaticResource CyanDimBrush}" Background="#050E12" Padding="{TemplateBinding Padding}">
+                        <TextBlock x:Name="Label" Text="{TemplateBinding Content}" FontFamily="Segoe UI Black" FontSize="12"
+                                   Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource CyanBrush}" />
+                            <Setter TargetName="Label" Property="Foreground" Value="{StaticResource CyanBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.35" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ========== Dark neon vertical scrollbar (used by the loop list) ========== -->
+    <Style x:Key="ScrollThumb" TargetType="Thumb">
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Thumb">
+                    <Border x:Name="Th" CornerRadius="5" Background="#0E7F90" Margin="2,0" />
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Th" Property="Background" Value="{StaticResource CyanBrush}" /></Trigger>
+                        <Trigger Property="IsDragging" Value="True"><Setter TargetName="Th" Property="Background" Value="{StaticResource CyanBrush}" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="NeonScrollBar" TargetType="ScrollBar">
+        <Setter Property="Width" Value="14" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ScrollBar">
+                    <Grid Background="#06141A">
+                        <Track x:Name="PART_Track" IsDirectionReversed="True">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Command="ScrollBar.PageUpCommand" Style="{StaticResource SliderRepeat}" />
+                            </Track.DecreaseRepeatButton>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Command="ScrollBar.PageDownCommand" Style="{StaticResource SliderRepeat}" />
+                            </Track.IncreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb Style="{StaticResource ScrollThumb}" MinHeight="30" />
+                            </Track.Thumb>
+                        </Track>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
 </ResourceDictionary>
