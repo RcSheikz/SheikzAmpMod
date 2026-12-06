@@ -57,6 +57,29 @@ public sealed class Biquad
         Set(1 + alpha * A, -2 * cos, 1 - alpha * A, 1 + alpha / A, -2 * cos, 1 - alpha / A);
     }
 
+    public static Biquad LowShelf(double fs, double f, double gainDb)
+    {
+        var b = new Biquad(); b.SetShelf(fs, f, gainDb, low: true); return b;
+    }
+
+    public static Biquad HighShelf(double fs, double f, double gainDb)
+    {
+        var b = new Biquad(); b.SetShelf(fs, f, gainDb, low: false); return b;
+    }
+
+    /// <summary>RBJ shelving filter with slope S = 1.</summary>
+    public void SetShelf(double fs, double f, double gainDb, bool low)
+    {
+        double A = Math.Pow(10, gainDb / 40), w0 = 2 * Math.PI * f / fs, cs = Math.Cos(w0), sn = Math.Sin(w0);
+        double alpha = sn / Math.Sqrt(2.0), t = 2 * Math.Sqrt(A) * alpha;
+        if (low)
+            Set(A * ((A + 1) - (A - 1) * cs + t), 2 * A * ((A - 1) - (A + 1) * cs), A * ((A + 1) - (A - 1) * cs - t),
+                (A + 1) + (A - 1) * cs + t, -2 * ((A - 1) + (A + 1) * cs), (A + 1) + (A - 1) * cs - t);
+        else
+            Set(A * ((A + 1) + (A - 1) * cs + t), -2 * A * ((A - 1) + (A + 1) * cs), A * ((A + 1) + (A - 1) * cs - t),
+                (A + 1) - (A - 1) * cs + t, 2 * ((A - 1) - (A + 1) * cs), (A + 1) - (A - 1) * cs - t);
+    }
+
     private static (double cos, double alpha) Trig(double fs, double f, double q)
     {
         double w0 = 2 * Math.PI * f / fs;

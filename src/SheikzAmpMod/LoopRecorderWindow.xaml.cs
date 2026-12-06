@@ -31,11 +31,30 @@ public partial class LoopRecorderWindow : Window
             ListScroll.UpdateLayout();
             ListScroll.ScrollToEnd();            // show the new module
         };
+        UploadButton.Click += (_, _) =>
+        {
+            var dlg = new Microsoft.Win32.OpenFileDialog { Filter = LoopManager.ImportFilter, Title = "Load audio files as new loops", Multiselect = true };
+            if (dlg.ShowDialog() != true) return;
+            foreach (var path in dlg.FileNames)
+            {
+                var slot = _m.AddSlot();
+                AddView(slot);
+                _ = ImportInto(slot, path);
+            }
+            ListScroll.UpdateLayout();
+            ListScroll.ScrollToEnd();
+        };
         StopAllButton.Click += (_, _) => _m.StopAll();
         TopSwitch.Checked += (_, _) => Topmost = true;
         TopSwitch.Unchecked += (_, _) => Topmost = false;
         _timer.Tick += (_, _) => Refresh();
         IsVisibleChanged += (_, _) => { if (IsVisible) { _timer.Start(); Refresh(); } else _timer.Stop(); };
+    }
+
+    private async Task ImportInto(LoopSlot slot, string path)
+    {
+        if (!await _m.ImportFile(slot, path))
+            MessageBox.Show(this, "Could not load \"" + System.IO.Path.GetFileName(path) + "\" (unsupported, empty or shorter than 0.1 s).", "SheikzAmpMod", MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
     private void AddView(LoopSlot slot)

@@ -13,6 +13,8 @@ public sealed class EchoSettings
     public double WashRoom = 0.95, WashDamp = 0.25;
     public double DuckAmount = 0.9;         // echo is lowered by up to this much while the dry voice is at full level (keeps the voice within ~0.4 dB)
     public double FeedbackLowpassHz = 4500, FeedbackHighpassHz = 180;
+    public double ScaleMax = 4.0;           // the ECHO slider: 1.0 = the preset above (exactly as before), up to this
+    public double FeedbackCeiling = 0.86;   // repeat feedback never goes above this at full scale, so the tail stays finite
 }
 
 /// <summary>
@@ -32,6 +34,9 @@ public sealed class EchoProcessor : ISampleProvider
     public volatile bool Enabled;
     private volatile float _amount = 0.5f;
     public float Amount { get => _amount; set => _amount = Math.Clamp(value, 0f, 1f); }
+    private volatile float _scale = 1f;
+    /// <summary>Echo strength multiplier, 1 (the preset, unchanged) .. ScaleMax. Scales the echo and wash level, pushes the feedback toward its ceiling and ducks harder so the voice itself is not lowered.</summary>
+    public float Scale { get => _scale; set => _scale = Math.Clamp(value, 1f, (float)_s.ScaleMax); }
 
     private readonly float[] _dl, _dr;              // main ping-pong delay lines
     private readonly float[] _slapL, _slapR;        // short taps
@@ -71,8 +76,15 @@ public sealed class EchoProcessor : ISampleProvider
         float feedback = (float)(_s.FeedbackMin + (_s.FeedbackMax - _s.FeedbackMin) * a);
         float mix = (float)(_s.MixMin + (_s.MixMax - _s.MixMin) * a);
         float wash = (float)(_s.WashMin + (_s.WashMax - _s.WashMin) * a);
+        float sc = _scale;
+        if (sc > 1f)
+        {
+            float u = (sc - 1f) / (float)(_s.ScaleMax - 1.0);
+            feedback = Math.Max(feedback, feedback + ((float)_s.FeedbackCeiling - feedback) * u);
+            mix *= sc; wash *= sc;
+        }
         bool on = Enabled;
-        float duckAmt = (float)_s.DuckAmount;
+        float duckAmt = sc > 1f ? 1f - (1f - (float)_s.DuckAmount) / sc : (float)_s.DuckAmount;   // louder echo is ducked harder: what stays under the voice is the same as at 1x
 
         for (int i = 0; i < frames; i++)
         {

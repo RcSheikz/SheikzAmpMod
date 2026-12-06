@@ -56,9 +56,27 @@ public partial class MainWindow : Window
         // Amplifier: independent toggle + intensity slider, live.
         EchoSwitch.Checked += (_, _) => PushAmplifier();
         EchoSwitch.Unchecked += (_, _) => PushAmplifier();
+        // Destroy: main toggle + independent HARSH / BASS layer switches + slider. Only the slider and NO GAPS are remembered; the switches always start off.
+        DestroySwitch.Checked += (_, _) => PushDestroy();
+        DestroySwitch.Unchecked += (_, _) => PushDestroy();
+        DestroyHarshSwitch.Checked += (_, _) => PushDestroy();
+        DestroyHarshSwitch.Unchecked += (_, _) => PushDestroy();
+        DestroyBassSwitch.Checked += (_, _) => PushDestroy();
+        DestroyBassSwitch.Unchecked += (_, _) => PushDestroy();
+        Destroy1xRadio.Checked += (_, _) => PushDestroy();
+        Destroy2xRadio.Checked += (_, _) => PushDestroy();
+        DestroyNoGapsSwitch.Checked += (_, _) => PushDestroy();
+        DestroyNoGapsSwitch.Unchecked += (_, _) => PushDestroy();
+        DestroySlider.ValueChanged += (_, _) => PushDestroy();
+        PushDestroy();
+
         AmpSwitch.Checked += (_, _) => PushAmplifier();
         AmpSwitch.Unchecked += (_, _) => PushAmplifier();
         AmpSlider.ValueChanged += (_, _) => PushAmplifier();
+        EchoScaleSlider.ValueChanged += (_, _) => PushAmplifier();
+        EchoScaleSlider.MouseDoubleClick += (_, _) => EchoScaleSlider.Value = 100;
+        LoopOutSlider.ValueChanged += (_, _) => _engine.LoopRecorder.SetMasterGain((float)(LoopOutSlider.Value / 100.0));
+        LoopOutSlider.MouseDoubleClick += (_, _) => LoopOutSlider.Value = 100;
         PushAmplifier();
 
         StartButton.Checked += OnStartToggled;
@@ -112,8 +130,13 @@ public partial class MainWindow : Window
         SelfHearSwitch.IsChecked = s.SelfHear;
         HearVolSlider.Value = Math.Clamp(s.SelfHearDb, HearVolSlider.Minimum, HearVolSlider.Maximum);
         AmpSlider.Value = Math.Clamp(s.AmpValue, AmpSlider.Minimum, AmpSlider.Maximum);
+        EchoScaleSlider.Value = Math.Clamp(s.EchoScalePct, EchoScaleSlider.Minimum, EchoScaleSlider.Maximum);
+        LoopOutSlider.Value = Math.Clamp(s.LoopOutPct, LoopOutSlider.Minimum, LoopOutSlider.Maximum);
         GirlSlider.Value = Math.Clamp(s.GirlValue, GirlSlider.Minimum, GirlSlider.Maximum);
         SingerSwitch.IsChecked = s.GirlSinger;
+        DestroySlider.Value = Math.Clamp(s.DestroyValue, DestroySlider.Minimum, DestroySlider.Maximum);
+        DestroyNoGapsSwitch.IsChecked = s.DestroyNoGaps;
+        if (s.DestroyPower2) Destroy2xRadio.IsChecked = true; else Destroy1xRadio.IsChecked = true;
         NoiseSwitch.IsChecked = s.NoiseClean;
         NoiseSlider.Value = Math.Clamp(s.NoiseValue, NoiseSlider.Minimum, NoiseSlider.Maximum);
 
@@ -146,8 +169,13 @@ public partial class MainWindow : Window
         s.SelfHear = SelfHearSwitch.IsChecked == true;
         s.SelfHearDb = HearVolSlider.Value;
         s.AmpValue = AmpSlider.Value;
+        s.EchoScalePct = EchoScaleSlider.Value;
+        s.LoopOutPct = LoopOutSlider.Value;
         s.GirlValue = GirlSlider.Value;
         s.GirlSinger = SingerSwitch.IsChecked == true;
+        s.DestroyValue = DestroySlider.Value;
+        s.DestroyNoGaps = DestroyNoGapsSwitch.IsChecked == true;
+        s.DestroyPower2 = Destroy2xRadio.IsChecked == true;
         s.NoiseClean = NoiseSwitch.IsChecked == true;
         s.NoiseValue = NoiseSlider.Value;
         s.Save();
@@ -175,6 +203,11 @@ public partial class MainWindow : Window
     private void PushNoiseCleaner() =>
         _engine.SetNoiseCleaner(NoiseSwitch.IsChecked == true, (float)(NoiseSlider.Value / NoiseSlider.Maximum));
 
+    private void PushDestroy() =>
+        _engine.SetDestroy(DestroySwitch.IsChecked == true, (float)(DestroySlider.Value / DestroySlider.Maximum),
+            DestroyHarshSwitch.IsChecked == true, DestroyBassSwitch.IsChecked == true,
+            DestroyNoGapsSwitch.IsChecked == true, Destroy2xRadio.IsChecked == true);
+
     private void PushGirlVoice() =>
         _engine.SetGirlVoice(GirlSwitch.IsChecked == true, (float)(GirlSlider.Value / GirlSlider.Maximum));
 
@@ -182,7 +215,7 @@ public partial class MainWindow : Window
     {
         float amount = (float)(AmpSlider.Value / AmpSlider.Maximum);
         _engine.SetAmplifier(AmpSwitch.IsChecked == true, amount);
-        _engine.SetEcho(EchoSwitch.IsChecked == true, amount);   // echo strength follows the amplification slider
+        _engine.SetEcho(EchoSwitch.IsChecked == true, amount, (float)(EchoScaleSlider.Value / 100.0));   // echo strength follows the amplification slider, x the ECHO slider (100 % = as before)
     }
 
     private void PushSelfHear()

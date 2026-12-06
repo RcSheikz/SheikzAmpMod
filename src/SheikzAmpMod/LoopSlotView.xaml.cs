@@ -40,11 +40,13 @@ public partial class LoopSlotView : UserControl
         AutomationProperties.SetAutomationId(DeleteButton, $"Slot{id}Delete");
         AutomationProperties.SetAutomationId(SpeedSlider, $"Slot{id}Speed");
         AutomationProperties.SetAutomationId(VolumeSlider, $"Slot{id}Volume");
+        AutomationProperties.SetAutomationId(DestroySwitch, $"Slot{id}Destroy");
         AutomationProperties.SetAutomationId(StatusText, $"Slot{id}Status");
 
         _suppress = true;
         SpeedSlider.Value = slot.Speed;
         VolumeSlider.Value = slot.VolumePct;
+        DestroySwitch.IsChecked = slot.Destroy;
         _suppress = false;
         UpdateLabels();
 
@@ -77,6 +79,7 @@ public partial class LoopSlotView : UserControl
         LoopButton.Unchecked += (_, _) => OnLoopToggled();
         DeleteButton.Click += (_, _) =>
         {
+            if (_s.State == SlotState.Empty) { PickAndImport(); return; }   // empty module: this button is UPLOAD
             // two clicks: the first arms it ("SURE?"), the second clears the recording
             if (DateTime.UtcNow < _deleteArmedUntil) { _deleteArmedUntil = DateTime.MinValue; _m.Delete(_s); }
             else _deleteArmedUntil = DateTime.UtcNow.AddSeconds(3);
@@ -97,6 +100,8 @@ public partial class LoopSlotView : UserControl
         SpeedSlider.MouseDoubleClick += (_, _) => SpeedSlider.Value = 1.0;
         VolumeSlider.ValueChanged += (_, _) => { if (_suppress) return; UpdateLabels(); _m.SetVolume(_s, VolumeSlider.Value); };
         VolumeSlider.MouseDoubleClick += (_, _) => VolumeSlider.Value = 100;
+        DestroySwitch.Checked += (_, _) => { if (!_suppress) _m.SetSlotDestroy(_s, true); };
+        DestroySwitch.Unchecked += (_, _) => { if (!_suppress) _m.SetSlotDestroy(_s, false); };
     }
 
     // ---------------------------------------------------------------- naming
@@ -174,6 +179,20 @@ public partial class LoopSlotView : UserControl
         Canvas.SetLeft(HandleR, xr - HandleR.Width / 2);
     }
 
+    private void PickAndImport()
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog { Filter = LoopManager.ImportFilter, Title = "Load audio into this loop" };
+        if (dlg.ShowDialog() != true) return;
+        _ = ImportAsync(dlg.FileName);
+    }
+
+    private async Task ImportAsync(string path)
+    {
+        bool ok = await _m.ImportFile(_s, path);
+        if (!ok) MessageBox.Show("Could not load this file (unsupported, empty or shorter than 0.1 s).", "SheikzAmpMod", MessageBoxButton.OK, MessageBoxImage.Warning);
+        Refresh();
+    }
+
     private void OnRecToggled()
     {
         if (_suppress) return;
@@ -213,8 +232,9 @@ public partial class LoopSlotView : UserControl
         _suppress = false;
         LoopButton.IsEnabled = state == SlotState.Ready && (running || s.Playing);
         bool armed = DateTime.UtcNow < _deleteArmedUntil;
-        DeleteButton.IsEnabled = state == SlotState.Ready || state == SlotState.Recording;
-        DeleteButton.Content = armed ? "SURE?" : (state == SlotState.Recording ? "CANCEL" : "DELETE");
+        DeleteButton.IsEnabled = state == SlotState.Ready || state == SlotState.Recording || state == SlotState.Empty;
+        DeleteButton.Content = state == SlotState.Empty ? "UPLOAD" : armed ? "SURE?" : (state == SlotState.Recording ? "CANCEL" : "DELETE");
+        DeleteButton.ToolTip = state == SlotState.Empty ? "Load an audio file from this PC into this loop" : "Clear the recording but keep this module";
         DeleteButton.Foreground = armed ? red : muted;
         bool removeArmed = DateTime.UtcNow < _removeArmedUntil && state != SlotState.Empty;
         RemoveButton.Content = removeArmed ? "REMOVE?" : "✕";

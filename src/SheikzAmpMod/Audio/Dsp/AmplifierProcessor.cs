@@ -64,6 +64,16 @@ public sealed class AmplifierProcessor : ISampleProvider
     public float GainDb { get; private set; }
     public float OutputPeak { get; private set; }
 
+    private volatile float _gateOpenness = 1f;
+    /// <summary>0 = gate fully closed (silence / word gap), 1 = open. Later stages (Destroy) scale their drive with it.</summary>
+    public float GateOpenness => _gateOpenness;
+
+    // Per-frame trace of the LAST block (read by Destroy right after this stage ran, on the same thread): gate openness and the
+    // input-side peak envelope (after low-cut + gate, BEFORE the adaptive gain), so later stages see the speech envelope the brick-walled output lacks.
+    private float[] _trOpen = new float[2048], _trLvl = new float[2048];
+    public float[] TraceOpen => _trOpen;
+    public float[] TraceLevel => _trLvl;
+
     /// <summary>
     /// Optional: where the steady noise floor is (linear RMS at this stage's input). When set, the gate opens/closes
     /// above that floor and the leveling boost fades out toward it, so noisy material (soundboard hiss) is not boosted
@@ -163,6 +173,7 @@ public sealed class AmplifierProcessor : ISampleProvider
     {
         int n = _source.Read(buffer, offset, count);
         int frames = n / 2;
+        if (_trOpen.Length < frames) { _trOpen = new float[frames]; _trLvl = new float[frames]; }
         double s = Math.Pow(_amount, 0.7);              // curve: loudness arrives earlier on the slider (50 % acts like ~62 %)
 
         // slider -> parameters
@@ -274,6 +285,8 @@ public sealed class AmplifierProcessor : ISampleProvider
             _driveSm += (driveTarget - _driveSm) * 0.0005;
             // crunch stages stand down while the gate is closed, so pauses stay quiet instead of hissing
             float openness = Math.Clamp((_gateGain - _gateDepth) / (1f - _gateDepth), 0f, 1f);
+            _gateOpenness = openness;
+            _trOpen[i] = openness; _trLvl[i] = _peakEnv;
             float mix = (float)Math.Max(Math.Clamp((_gainDb - 3) / 18.0, 0, 1), satFloor) * openness;
             l = Saturate(0, l, mix);
             r = Saturate(1, r, mix);

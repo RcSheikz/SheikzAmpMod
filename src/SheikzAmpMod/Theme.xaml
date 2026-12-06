@@ -417,4 +417,42 @@
         </Setter>
     </Style>
 
+    <!-- ========== Segmented selector (HARSH | BASS): two radio buttons that look like one control ========== -->
+    <ControlTemplate x:Key="SegmentTemplateLeft" TargetType="RadioButton">
+        <Border x:Name="Bd" CornerRadius="9,0,0,9" BorderThickness="1.2" BorderBrush="{StaticResource CyanDimBrush}" Background="#050E12" Padding="14,3">
+            <TextBlock x:Name="Lb" Text="{TemplateBinding Content}" FontFamily="Segoe UI Black" FontSize="11" Foreground="{StaticResource MutedBrush}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Lb" Property="Foreground" Value="{StaticResource CyanBrush}" /></Trigger>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="#0B6272" />
+                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource CyanBrush}" />
+                <Setter TargetName="Lb" Property="Foreground" Value="White" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+    <ControlTemplate x:Key="SegmentTemplateRight" TargetType="RadioButton">
+        <Border x:Name="Bd" CornerRadius="0,9,9,0" BorderThickness="0,1.2,1.2,1.2" BorderBrush="{StaticResource CyanDimBrush}" Background="#050E12" Padding="14,3">
+            <TextBlock x:Name="Lb" Text="{TemplateBinding Content}" FontFamily="Segoe UI Black" FontSize="11" Foreground="{StaticResource MutedBrush}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Lb" Property="Foreground" Value="{StaticResource CyanBrush}" /></Trigger>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="#0B6272" />
+                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource CyanBrush}" />
+                <Setter TargetName="Lb" Property="Foreground" Value="White" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+    <Style x:Key="SegmentLeft" TargetType="RadioButton">
+        <Setter Property="Cursor" Value="Hand" /><Setter Property="Focusable" Value="False" />
+        <Setter Property="Template" Value="{StaticResource SegmentTemplateLeft}" />
+    </Style>
+    <Style x:Key="SegmentRight" TargetType="RadioButton">
+        <Setter Property="Cursor" Value="Hand" /><Setter Property="Focusable" Value="False" />
+        <Setter Property="Template" Value="{StaticResource SegmentTemplateRight}" />
+    </Style>
+
 </ResourceDictionary>

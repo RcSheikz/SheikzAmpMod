@@ -50,6 +50,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
                 <!-- ===== Logo ===== -->
@@ -191,12 +192,91 @@
                                 <TextBlock Text="MAX" Foreground="{StaticResource MutedBrush}" FontSize="10"
                                            HorizontalAlignment="Right" VerticalAlignment="Center" />
                             </Grid>
+                            <Grid Margin="0,6,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="72" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="54" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="ECHO" Style="{StaticResource SideTag}" VerticalAlignment="Center" TextAlignment="Left" />
+                                <Slider x:Name="EchoScaleSlider" Grid.Column="1" Style="{StaticResource NeonSlider}" Minimum="100" Maximum="400" Value="100"
+                                        SmallChange="5" LargeChange="25" Height="22" AutomationProperties.AutomationId="EchoScaleSlider"
+                                        ToolTip="Echo strength: 100% = the echo as it is, up to 400% = much louder and longer. Double-click to reset." />
+                                <TextBlock Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" FontFamily="Segoe UI Black" FontSize="12"
+                                           Foreground="{StaticResource CyanBrush}" Text="{Binding Value, ElementName=EchoScaleSlider, StringFormat={}{0:0}%}" />
+                            </Grid>
+                            <Grid Margin="0,4,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="72" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="54" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="LOOP OUT" Style="{StaticResource SideTag}" VerticalAlignment="Center" TextAlignment="Left" />
+                                <Slider x:Name="LoopOutSlider" Grid.Column="1" Style="{StaticResource NeonSlider}" Minimum="100" Maximum="400" Value="100"
+                                        SmallChange="5" LargeChange="25" Height="22" AutomationProperties.AutomationId="LoopOutSlider"
+                                        ToolTip="Output of the loop recorder: master volume of all loops on top of each loop's own volume (100% = as set, up to 400%). Double-click to reset." />
+                                <TextBlock Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" FontFamily="Segoe UI Black" FontSize="12"
+                                           Foreground="{StaticResource CyanBrush}" Text="{Binding Value, ElementName=LoopOutSlider, StringFormat={}{0:0}%}" />
+                            </Grid>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- ===== Destroy ===== -->
+                <Border Grid.Row="4" Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource IconBox}" Margin="0,0,16,0">
+                            <Path Stroke="{StaticResource CyanBrush}" StrokeThickness="2" StrokeLineJoin="Round" Fill="Transparent"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center"
+                                  Data="M9,0 L6,7 L11,8 L5,18 L8,10 L3,9 Z" />
+                        </Border>
+                        <StackPanel Grid.Column="1">
+                            <Grid Margin="0,2,0,0">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <CheckBox x:Name="DestroySwitch" Style="{StaticResource NeonSwitch}" Margin="0,0,12,0"
+                                              ToolTip="Destroy: adds extra layers on top of the amplified voice (the voice itself is never filtered). Starts off." />
+                                    <TextBlock Text="DESTROY" Style="{StaticResource CardTitle}" VerticalAlignment="Center" />
+                                    <StackPanel Orientation="Horizontal" Margin="18,0,0,0" VerticalAlignment="Center">
+                                        <RadioButton x:Name="Destroy1xRadio" Style="{StaticResource SegmentLeft}" Content="1X" GroupName="DestroyPower" IsChecked="True"
+                                                     AutomationProperties.AutomationId="Destroy1xRadio" ToolTip="1X: clear voice, strong layers" />
+                                        <RadioButton x:Name="Destroy2xRadio" Style="{StaticResource SegmentRight}" Content="2X" GroupName="DestroyPower"
+                                                     AutomationProperties.AutomationId="Destroy2xRadio" ToolTip="2X: nastier HARSH and BASS, costs more voice level" />
+                                    </StackPanel>
+                                </StackPanel>
+                                <TextBlock HorizontalAlignment="Right" FontFamily="Segoe UI Black" FontSize="26"
+                                           Foreground="{StaticResource CyanBrush}" Effect="{StaticResource CyanGlowText}"
+                                           Text="{Binding Value, ElementName=DestroySlider, StringFormat={}{0:0}%}" />
+                            </Grid>
+                            <Slider x:Name="DestroySlider" Style="{StaticResource NeonSlider}" Value="50" Margin="0,4,0,0" />
+                            <Grid Margin="0,6,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <StackPanel Orientation="Horizontal" ToolTip="HARSH layer: distortion, crackle and noise that ride the voice">
+                                    <CheckBox x:Name="DestroyHarshSwitch" Style="{StaticResource NeonSwitch}" Margin="0,0,8,0" VerticalAlignment="Center"
+                                              AutomationProperties.AutomationId="DestroyHarshSwitch" />
+                                    <TextBlock Text="HARSH" Style="{StaticResource CardTitle}" FontSize="12" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" ToolTip="BASS layer: thuds on every word, as loud as the voice">
+                                    <CheckBox x:Name="DestroyBassSwitch" Style="{StaticResource NeonSwitch}" Margin="0,0,8,0" VerticalAlignment="Center"
+                                              AutomationProperties.AutomationId="DestroyBassSwitch" />
+                                    <TextBlock Text="BASS" Style="{StaticResource CardTitle}" FontSize="12" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right"
+                                            ToolTip="NO GAPS: pauses and word gaps are filled with continuous noise instead of staying quiet">
+                                    <CheckBox x:Name="DestroyNoGapsSwitch" Style="{StaticResource NeonSwitch}" Margin="0,0,8,0" VerticalAlignment="Center"
+                                              AutomationProperties.AutomationId="DestroyNoGapsSwitch" />
+                                    <TextBlock Text="NO GAPS" Style="{StaticResource CardTitle}" FontSize="12" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
                         </StackPanel>
                     </Grid>
                 </Border>
 
                 <!-- ===== Girl Voice ===== -->
-                <Border Grid.Row="4" Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16">
+                <Border Grid.Row="5" Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
@@ -231,7 +311,7 @@
                 </Border>
 
                 <!-- ===== Noise Cleaner ===== -->
-                <Border Grid.Row="5" Style="{StaticResource Card}" Margin="0,0,0,14" Padding="16">
+                <Border Grid.Row="6" Style="{StaticResource Card}" Margin="0,0,0,14" Padding="16">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
@@ -263,10 +343,10 @@
                 </Border>
 
                 <!-- ===== Start / Stop ===== -->
-                <ToggleButton x:Name="StartButton" AutomationProperties.AutomationId="StartButton" AutomationProperties.Name="Start or stop" Grid.Row="6" Style="{StaticResource StartButton}" Margin="0,0,0,12" />
+                <ToggleButton x:Name="StartButton" AutomationProperties.AutomationId="StartButton" AutomationProperties.Name="Start or stop" Grid.Row="7" Style="{StaticResource StartButton}" Margin="0,0,0,12" />
 
                 <!-- ===== Status bar ===== -->
-                <Border Grid.Row="7" CornerRadius="14" BorderThickness="1.2" BorderBrush="{StaticResource CardBorderBrush}"
+                <Border Grid.Row="8" CornerRadius="14" BorderThickness="1.2" BorderBrush="{StaticResource CardBorderBrush}"
                         Background="#07131A" Padding="18,0" Height="46">
                     <Grid>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -283,7 +363,7 @@
                 </Border>
 
                 <!-- ===== Footer ===== -->
-                <Grid Grid.Row="8" Margin="2,14,2,0">
+                <Grid Grid.Row="9" Margin="2,14,2,0">
                     <Button x:Name="LoopsButton" Style="{StaticResource GhostButton}" Height="28" Content="◉  LOOP RECORDER"
                             HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="11"
                             AutomationProperties.AutomationId="LoopsButton"

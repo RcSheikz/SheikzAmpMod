@@ -74,10 +74,15 @@ public sealed class AudioEngine : IDisposable
             // --- Amplifier (low-cut, gate, adaptive gain, presence, saturation, limiter) ---
             // the amplifier places its gate / boost floor above the noise level the cleaner measured
             _amp = new AmplifierProcessor(chain) { Enabled = _ampOn, Amount = _ampAmount, NoiseFloorSource = () => nc.NoiseRmsOut };
+            var ampStage = _amp;
             chain = _amp;
 
+            // --- Destroy v2 (extra HARSH / BASS layers ADDED on top of the amplifier), before Echo so the echoes carry the layers ---
+            _destroy = new DestroyProcessor(chain) { Enabled = _destroyOn, Amount = _destroyAmount, HarshOn = _destroyHarsh, BassOn = _destroyBass, NoGaps = _destroyNoGaps, Power2 = _destroyPower2, Amp = ampStage };
+            chain = _destroy;
+
             // --- Echo mode (after the amplifier, so the echoes are as loud as the amplified voice) ---
-            _echo = new EchoProcessor(chain) { Enabled = _echoOn, Amount = _echoAmount };
+            _echo = new EchoProcessor(chain) { Enabled = _echoOn, Amount = _echoAmount, Scale = _echoScale };
             chain = _echo;
 
             // --- Loop recorder: records exactly this signal (mic out incl. amp + echo), then mixes the looping clips in ---
@@ -159,6 +164,32 @@ public sealed class AudioEngine : IDisposable
     /// <summary>Extra delay (ms) Girl Voice adds while it is on; 0 when off or unavailable.</summary>
     public double GirlVoiceLatencyMs => _girl != null && _girlOn ? _girl.LatencyFrames * 1000.0 / SampleRate : 0;
 
+    // ===================== Destroy =====================
+
+    private DestroyProcessor? _destroy;
+    private volatile bool _destroyOn;
+    private float _destroyAmount = 0.5f;
+    private bool _destroyHarsh, _destroyBass;
+    private bool _destroyNoGaps, _destroyPower2;
+    /// <summary>Extra attenuation of the SELF-HEAR copy only (never the cable) while Destroy is on: its output is brutal.</summary>
+    public const float DestroySelfHearExtraDb = -6f;
+
+    /// <summary>Destroy main on/off, slider (0..1), the two independent layers (HARSH, BASS) and the optional NO GAPS bed. Works before Start and live while running.</summary>
+    public void SetDestroy(bool enabled, float amount, bool harsh, bool bass, bool noGaps = false, bool power2 = false)
+    {
+        bool changed = _destroyOn != enabled;
+        _destroyOn = enabled;
+        _destroyAmount = Math.Clamp(amount, 0f, 1f);
+        _destroyHarsh = harsh; _destroyBass = bass;
+        _destroyNoGaps = noGaps; _destroyPower2 = power2;
+        var d = _destroy;
+        if (d != null) { d.Enabled = enabled; d.Amount = _destroyAmount; d.HarshOn = harsh; d.BassOn = bass; d.NoGaps = noGaps; d.Power2 = power2; }
+        LoopRecorder.SetDestroyBus(_destroyAmount, harsh, bass, power2);
+        if (changed) lock (_hearLock) _hearGain?.SetDb(EffectiveHearDb());
+    }
+
+    private float EffectiveHearDb() => Math.Clamp(_hearDb + (_destroyOn ? DestroySelfHearExtraDb : 0f), -60f, 0f);
+
     // ===================== Echo mode =====================
 
     private EchoProcessor? _echo;
@@ -167,14 +198,16 @@ public sealed class AudioEngine : IDisposable
     public SheikzAmpMod.Audio.Loops.LoopManager LoopRecorder { get; } = new();
     private volatile bool _echoOn;
     private float _echoAmount = 0.5f;
+    private float _echoScale = 1f;
 
     /// <summary>Echo mode on/off and intensity (0..1). Works before Start and live while running.</summary>
-    public void SetEcho(bool enabled, float amount)
+    public void SetEcho(bool enabled, float amount, float scale = 1f)
     {
         _echoOn = enabled;
         _echoAmount = Math.Clamp(amount, 0f, 1f);
+        _echoScale = Math.Clamp(scale, 1f, 4f);
         var e = _echo;
-        if (e != null) { e.Enabled = enabled; e.Amount = _echoAmount; }
+        if (e != null) { e.Enabled = enabled; e.Amount = _echoAmount; e.Scale = _echoScale; }
     }
 
     // ===================== Amplifier =====================
@@ -230,7 +263,7 @@ public sealed class AudioEngine : IDisposable
         lock (_hearLock)
         {
             _hearDb = db;
-            _hearGain?.SetDb(db);
+            _hearGain?.SetDb(EffectiveHearDb());
         }
     }
 
@@ -252,7 +285,7 @@ public sealed class AudioEngine : IDisposable
                     throw new InvalidOperationException("Self-hear can't use a VB-Cable device");
 
                 _hearGain = new GainSampleProvider(tap.Ring);
-                _hearGain.SetDb(_hearDb);
+                _hearGain.SetDb(EffectiveHearDb());
                 tap.Ring.Clear();
                 _hearOut = CreateOutput(dev, _hearGain);
                 _hearOut.PlaybackStopped += OnHearStopped;
@@ -409,6 +442,7 @@ public sealed class AudioEngine : IDisposable
         var girl = _girl; _girl = null;
         _nc = null;
         _echo = null;
+        _destroy = null;
         var capture = _capture; var output = _output;
         _capture = null; _output = null;
         if (capture != null)

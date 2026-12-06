@@ -89,6 +89,15 @@
                 <TextBlock x:Name="VolumeText" Grid.Column="2" Text="100%" HorizontalAlignment="Right" VerticalAlignment="Center"
                            FontFamily="Segoe UI Black" FontSize="12" Foreground="{StaticResource CyanBrush}" />
             </Grid>
+            <Grid Margin="0,6,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="62" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="DESTROY" Style="{StaticResource SideTag}" VerticalAlignment="Center" TextAlignment="Left" />
+                <CheckBox x:Name="DestroySwitch" Grid.Column="1" Style="{StaticResource NeonSwitch}" HorizontalAlignment="Left" VerticalAlignment="Center"
+                          ToolTip="Play this loop through Destroy (HARSH / BASS / 1X-2X / slider from the Destroy card). Off = the clean loop as before." />
+            </Grid>
         </StackPanel>
     </Border>
 </UserControl>

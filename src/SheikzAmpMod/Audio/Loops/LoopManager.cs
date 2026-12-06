@@ -31,6 +31,7 @@ public sealed class LoopSlot
 
     // playback
     public volatile bool Playing;       // the user wants it looping
+    public volatile bool Destroy;       // this loop is played through the Destroy layers (HARSH / BASS / 1X-2X / slider from the Destroy card)
     public volatile PlayBuffer? Buffer; // loop-ready, speed-baked; swapped atomically when a new speed/trim is ready
     public volatile bool Rendering;     // a new speed/trim is being prepared
     public CancellationTokenSource? RenderCts;
@@ -95,6 +96,7 @@ public sealed class LoopManager
         public double VolumePct { get; set; } = 100;
         public double TrimStart { get; set; } = 0;
         public double TrimEnd { get; set; } = 1;
+        public bool Destroy { get; set; }
     }
     private sealed class SettingsFile
     {
@@ -106,6 +108,7 @@ public sealed class LoopManager
     public LoopManager(string? directory = null)
     {
         _dir = directory ?? DefaultDir;
+        Bus = new SheikzAmpMod.Audio.Dsp.DestroyProcessor(new LoopsOnlyStage(this)) { LoopBus = true };
         try { Load(); } catch (Exception ex) { Log.Write("Loops: load failed: " + ex.Message); }
         if (_slots.Length == 0 && (_settingsDamaged || (!File.Exists(SettingsPath) && !HasClipFiles())))
         {   // brand-new install (or a damaged settings file with nothing to recover): start with the default modules
@@ -118,6 +121,23 @@ public sealed class LoopManager
 
     public ISampleProvider CreateRecorder(ISampleProvider source) => new RecorderStage(this, source);
     public ISampleProvider CreatePlayer(ISampleProvider source) => new PlayerStage(this, source);
+
+    /// <summary>Destroy for the loop playback only (loops are mixed in AFTER the live Destroy, so they never saw it). The engine mirrors the Destroy settings into it.</summary>
+    public SheikzAmpMod.Audio.Dsp.DestroyProcessor Bus { get; }
+
+    private sealed class LoopsOnlyStage : ISampleProvider
+    {
+        private readonly LoopManager _m;
+        public WaveFormat WaveFormat { get; } = WaveFormat.CreateIeeeFloatWaveFormat(48000, 2);
+        public LoopsOnlyStage(LoopManager m) { _m = m; }
+        public int Read(float[] buffer, int offset, int count)
+        {
+            for (int i = 0; i < count; i++) buffer[offset + i] = 0f;
+            _m.Mix(buffer, offset, count, true);                 // only the loops that have Destroy switched on
+            return count;
+        }
+    }
+    private float[] _busScratch = new float[4096];
 
     private sealed class RecorderStage : ISampleProvider
     {
@@ -140,7 +160,10 @@ public sealed class LoopManager
         public int Read(float[] buffer, int offset, int count)
         {
             int n = _src.Read(buffer, offset, count);
-            _m.Mix(buffer, offset, n);
+            _m.Mix(buffer, offset, n, false);                    // loops with Destroy off: exactly the old path
+            bool busOn = false; foreach (var s in _m._slots) if (s.Destroy) { busOn = true; break; }
+            _m.Bus.Enabled = busOn;
+            if (busOn) _m.MixThroughBus(buffer, offset, n);      // loops with Destroy on: through the loop bus
             return n;
         }
     }
@@ -167,14 +190,36 @@ public sealed class LoopManager
         if (finished != null) Task.Run(() => Finalize(finished));
     }
 
+    /// <summary>Mirrors the Destroy CARD settings (layers, 1X/2X, slider) into the loop bus. Which loops use it is decided per loop (LoopSlot.Destroy).</summary>
+    public void SetDestroyBus(float amount, bool harsh, bool bass, bool power2)
+    {
+        var b = Bus;
+        b.Amount = amount; b.HarshOn = harsh; b.BassOn = bass; b.Power2 = power2; b.NoGaps = false;
+    }
+
+    /// <summary>Loops go through their own Destroy, then are added to the live voice (which already went through the live Destroy).</summary>
+    private void MixThroughBus(float[] buf, int offset, int n)
+    {
+        if (_busScratch.Length < n) _busScratch = new float[n];
+        int got = Bus.Read(_busScratch, 0, n);
+        bool any = false;
+        for (int i = 0; i < got; i++) { float v = _busScratch[i]; if (v != 0f) { any = true; buf[offset + i] += v; } }
+        if (any) for (int i = 0; i < n; i++) buf[offset + i] = Safe(buf[offset + i]);
+    }
+
     private const float FadeStep = 1f / (0.010f * 48000);
 
-    private void Mix(float[] buf, int offset, int n)
+    private volatile float _master = 1f;
+    /// <summary>Master output of ALL loops, 1.0 (100 %) .. 4.0 (400 %), on top of each loop's own volume. Set from the LOOP OUT slider on the Amplification card.</summary>
+    public void SetMasterGain(float gain) => _master = Math.Clamp(gain, 1f, 4f);
+
+    private void Mix(float[] buf, int offset, int n, bool destroyed = false)
     {
         int frames = n / 2;
         bool any = false;
         foreach (var s in _slots)
         {
+            if (s.Destroy != destroyed) continue;                  // each loop is mixed on exactly one of the two paths
             bool want = s.Playing;
             var pb = s.Buffer;
             if (pb == null || pb.Frames == 0) { s.Fade = 0; continue; }
@@ -185,7 +230,7 @@ public sealed class LoopManager
                 s.LastBuffer = pb;
             }
             any = true;
-            float target = (float)(s.VolumePct / 100.0);
+            float target = (float)(s.VolumePct / 100.0) * _master;   // per-loop volume x the master LOOP OUT gain (smoothed by the per-loop gain ramp below)
             var data = pb.Data; int len = pb.Frames; double pos = s.Position; float fade = s.Fade, gain = s.Gain;
             for (int i = 0; i < frames; i++)
             {
@@ -312,6 +357,81 @@ public sealed class LoopManager
         catch (Exception ex) { Log.Write("Loops: finalize failed: " + ex); s.State = SlotState.Empty; Changed?.Invoke(); }
     }
 
+    // ------------------------------------------------------------------ import (upload an audio file into a module)
+
+    /// <summary>File types offered by the upload dialogs (anything NAudio / Windows Media Foundation can decode).</summary>
+    public const string ImportFilter = "Audio files|*.wav;*.mp3;*.m4a;*.aac;*.wma;*.flac;*.aif;*.aiff;*.mp4|All files|*.*";
+
+    /// <summary>
+    /// Loads an audio file into an EMPTY module: decoded in the background, converted to 48 kHz stereo 16-bit, cut at 5 minutes,
+    /// then saved and prepared exactly like a recording. The module gets the file's name if it has none. Returns false if the
+    /// module is not empty or the file cannot be read (the module stays as it was).
+    /// </summary>
+    public Task<bool> ImportFile(LoopSlot s, string path)
+    {
+        lock (_recLock) { if (s.State != SlotState.Empty || _recSlot == s) return Task.FromResult(false); s.State = SlotState.Saving; }
+        Changed?.Invoke();
+        return Task.Run(() =>
+        {
+            try
+            {
+                var clip = DecodeFile(path, out int frames);
+                if (frames < 4800) throw new InvalidDataException("shorter than 0.1 s");
+                s.Clip = clip; s.ClipFrames = frames; s.TrimStart = 0; s.TrimEnd = 1;
+                s.Waveform = MakeWaveform(clip, frames);
+                if (string.IsNullOrWhiteSpace(s.Name))
+                {
+                    var n = Path.GetFileNameWithoutExtension(path).Trim();
+                    s.Name = n.Length > 24 ? n.Substring(0, 24) : n;
+                }
+                s.Buffer = BuildBuffer(s);
+                s.State = SlotState.Ready;
+                Changed?.Invoke();
+                SaveClip(s); SaveSettings();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Log.Write("Loops: import failed (" + Path.GetFileName(path) + "): " + ex.Message);
+                s.Clip = null; s.ClipFrames = 0; s.Buffer = null; s.Waveform = Array.Empty<float>();
+                s.State = SlotState.Empty; Changed?.Invoke();
+                return false;
+            }
+        });
+    }
+
+    /// <summary>Decodes any readable audio file to interleaved 16-bit stereo at 48 kHz (first 5 minutes).</summary>
+    private static short[] DecodeFile(string path, out int frames)
+    {
+        using var reader = new NAudio.Wave.AudioFileReader(path);
+        ISampleProvider sp = reader;
+        if (sp.WaveFormat.Channels > 2)
+        {
+            var mux = new NAudio.Wave.SampleProviders.MultiplexingSampleProvider(new[] { sp }, 2);
+            mux.ConnectInputToOutput(0, 0); mux.ConnectInputToOutput(1, 1);
+            sp = mux;
+        }
+        if (sp.WaveFormat.SampleRate != 48000) sp = new NAudio.Wave.SampleProviders.WdlResamplingSampleProvider(sp, 48000);
+        if (sp.WaveFormat.Channels == 1) sp = new NAudio.Wave.SampleProviders.MonoToStereoSampleProvider(sp);
+
+        var block = new float[48000 * 2];
+        var data = new short[48000 * 2 * 20];
+        int total = 0;                                              // frames
+        while (total < MaxFrames)
+        {
+            int want = Math.Min(block.Length, (MaxFrames - total) * 2);
+            int n = sp.Read(block, 0, want);
+            if (n <= 0) break;
+            if ((total * 2) + n > data.Length) Array.Resize(ref data, Math.Min(data.Length * 2, MaxFrames * 2));
+            for (int i = 0; i < n; i++) data[total * 2 + i] = ClipRenderer.ToShort(block[i]);
+            total += n / 2;
+        }
+        frames = total;
+        if (total == data.Length / 2) return data;
+        var exact = new short[total * 2]; Array.Copy(data, exact, exact.Length);
+        return exact;
+    }
+
     private static PlayBuffer BuildBuffer(LoopSlot s, CancellationToken ct = default)
     {
         var clip = s.Clip!; int frames = s.ClipFrames;
@@ -404,6 +524,13 @@ public sealed class LoopManager
     }
 
     /// <summary>Volume 0..400 %. No limiter: above 100 % the clip gets louder and, past full scale, more crushed.</summary>
+    /// <summary>Per loop: play it through Destroy (on) or clean as before (off).</summary>
+    public void SetSlotDestroy(LoopSlot s, bool on)
+    {
+        s.Destroy = on;
+        SaveSettings();
+    }
+
     public void SetVolume(LoopSlot s, double pct)
     {
         s.VolumePct = Math.Clamp(pct, 0, 400);
@@ -467,7 +594,7 @@ public sealed class LoopManager
                 var file = new SettingsFile
                 {
                     NextId = _nextId,
-                    Modules = _slots.Select(s => new ModuleSettings { Id = s.Id, Name = s.Name, Speed = s.Speed, VolumePct = s.VolumePct, TrimStart = s.TrimStart, TrimEnd = s.TrimEnd }).ToList(),
+                    Modules = _slots.Select(s => new ModuleSettings { Id = s.Id, Name = s.Name, Speed = s.Speed, VolumePct = s.VolumePct, TrimStart = s.TrimStart, TrimEnd = s.TrimEnd, Destroy = s.Destroy }).ToList(),
                 };
                 var tmp = SettingsPath + ".tmp";
                 File.WriteAllText(tmp, JsonSerializer.Serialize(file, new JsonSerializerOptions { WriteIndented = true }));
@@ -527,6 +654,7 @@ public sealed class LoopManager
             s.Name = (m.Name ?? "").Trim(); if (s.Name.Length > MaxNameLength) s.Name = s.Name[..MaxNameLength];
             s.Speed = Math.Clamp(m.Speed, ClipRenderer.MinSpeed, ClipRenderer.MaxSpeed);     // an old file with a slower speed becomes 1.00x
             s.VolumePct = Math.Clamp(m.VolumePct, 0, 400);
+            s.Destroy = m.Destroy;
             double ts = Math.Clamp(m.TrimStart, 0, 1), te = Math.Clamp(m.TrimEnd, 0, 1);
             if (te - ts > 0.001) { s.TrimStart = ts; s.TrimEnd = te; }                        // bad values = full clip
             LoadClip(s);

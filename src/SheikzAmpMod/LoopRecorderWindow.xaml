@@ -45,6 +45,9 @@
                                VerticalAlignment="Center" Margin="0,0,14,0" />
                     <Button x:Name="StopAllButton" Style="{StaticResource GhostButton}" Content="■  STOP ALL" Height="30" Padding="14,0" FontSize="11"
                             Margin="0,0,10,0" AutomationProperties.AutomationId="StopAllButton" ToolTip="Stop every looping module" />
+                    <Button x:Name="UploadButton" Style="{StaticResource GhostButton}" Content="⬆  UPLOAD" Height="30" Padding="14,0" FontSize="11"
+                            Margin="0,0,10,0" Foreground="{StaticResource CyanBrush}" AutomationProperties.AutomationId="UploadLoopButton"
+                            ToolTip="Load one or more audio files from this PC, one new loop each" />
                     <Button x:Name="AddButton" Style="{StaticResource GhostButton}" Content="＋  ADD LOOP" Height="30" Padding="16,0" FontSize="11"
                             Foreground="{StaticResource CyanBrush}" AutomationProperties.AutomationId="AddLoopButton"
                             ToolTip="Add another loop module (there is no limit)" />

@@ -19,6 +19,11 @@ public sealed class AppSettings
     public double AmpValue { get; set; } = 50;
     public double GirlValue { get; set; } = 50;
     public bool GirlSinger { get; set; } = true;
+    public double DestroyValue { get; set; } = 50;
+    public double EchoScalePct { get; set; } = 100;
+    public double LoopOutPct { get; set; } = 100;
+    public bool DestroyNoGaps { get; set; }
+    public bool DestroyPower2 { get; set; }
     public bool NoiseClean { get; set; } = true;
     public double NoiseValue { get; set; } = 50;
 
